@@ -49,6 +49,7 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .opt .l{color:#9f98ff}}
 .opt.sel{border-color:var(--navy);background:var(--soft);box-shadow:inset 0 0 0 1px var(--navy)}
 .opt.ok{border-color:var(--g);background:color-mix(in srgb,var(--g) 14%,var(--card))}
+.opt:disabled{cursor:default;opacity:1}
 .opt.bad{border-color:var(--r);background:color-mix(in srgb,var(--r) 12%,var(--card))}
 .why{margin-top:10px;font-size:14px;color:var(--mute);border-inline-start:3px solid var(--g);padding-inline-start:10px}
 .why.x{border-color:var(--r)}
@@ -71,13 +72,14 @@ footer a{color:inherit;font-weight:700}
 <header>
   <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="4" height="16" rx="1" fill="#fff"/><rect x="9" y="4" width="4" height="16" rx="1" fill="#fff" opacity=".75"/><rect x="15.5" y="4.5" width="4" height="16" rx="1" transform="rotate(-12 17 12)" fill="#F2B705"/></svg>ملخصات أبو عماد</div>
   <h1>اختبار محاكي: مناهج البحث</h1>
-  <p>دكتور المادة · FINAL · اختيار من متعدد على نمط الأسئلة السابقة</p>
+  <p>FINAL · اختيار من متعدد على نمط الأسئلة السابقة</p>
 </header>
 <div class="bar hide" id="bar"><div class="prog"><i id="pi"></i></div><span id="cnt" class="note"></span><span class="timer" id="tm"></span></div>
 <main>
   <section id="home">
     <div class="panel">
       <div class="row" style="justify-content:space-between;margin-bottom:12px"><b>اختر وضع الاختبار</b>
+        <label class="row note"><input type="checkbox" id="inst" style="width:20px;height:20px;accent-color:var(--g)"> الإجابة الفورية</label>
         <label class="row note">المؤقت <select id="tsel"><option value="0">بدون</option><option value="30">30 دقيقة</option><option value="45">45 دقيقة</option><option value="60">60 دقيقة</option></select></label></div>
       <div class="modes">
         <button class="mode" data-m="mock"><b>نموذج محاكي</b><span>30 سؤالاً من الفصول السبعة بهيكل ورقة الدكتور</span></button>
@@ -129,7 +131,7 @@ function build(m,ch){
   if(!qs.length)return home();
   if(m==="mock"||m==="exp")sv("mb_last",qs.map(x=>x.id));
   const mins=+$("tsel").value;
-  S={m,ch,ids:qs.map(x=>x.id),ans:{},done:false,end:mins?Date.now()+mins*60000:0};sv("mb_s",S);show();
+  S={m,ch,ids:qs.map(x=>x.id),ans:{},done:false,inst:$("inst").checked,end:mins?Date.now()+mins*60000:0};sv("mb_s",S);show();
 }
 function home(){clearInterval(tick);["quiz","res","bar"].forEach(i=>$(i).classList.add("hide"));$("home").classList.remove("hide");
   $("np").textContent=BANK.filter(x=>x.p).length+" أسئلة من التجميعات بصيغة الدكتور";
@@ -138,13 +140,17 @@ function home(){clearInterval(tick);["quiz","res","bar"].forEach(i=>$(i).classLi
   if($("rs"))$("rs").onclick=show;window.scrollTo(0,0)}
 function show(){if(!S)return home();if(S.done)return result();
   $("home").classList.add("hide");$("res").classList.add("hide");$("quiz").classList.remove("hide");$("bar").classList.remove("hide");
-  $("ql").innerHTML=S.ids.map((id,i)=>{const x=by(id);return `<div class="q" id="b${id}"><div class="qh"><span class="num">${i+1}</span><div class="stem">${esc(x.q)}</div></div>
-  <div class="opts">${x.o.map((o,j)=>`<button class="opt${S.ans[id]===j?" sel":""}" data-q="${id}" data-j="${j}"><span class="l">${L[j]})</span><span>${esc(o)}</span></button>`).join("")}</div></div>`}).join("");
+  $("ql").innerHTML=S.ids.map((id,i)=>{const x=by(id),a=S.ans[id],rv=S.inst&&a!==undefined;return `<div class="q" id="b${id}"><div class="qh"><span class="num">${i+1}</span><div class="stem">${esc(x.q)}</div></div>
+  <div class="opts">${x.o.map((o,j)=>`<button class="opt${rv?(j===x.a?" ok":a===j?" bad":""):a===j?" sel":""}" data-q="${id}" data-j="${j}"${rv?" disabled":""}><span class="l">${L[j]})</span><span>${esc(o)}</span></button>`).join("")}</div>${rv?whyH(x,a):""}</div>`}).join("");
   upd();clearInterval(tick);if(S.end){tick=setInterval(tt,1000);tt()}else $("tm").textContent="";window.scrollTo(0,0)}
+function whyH(x,a){const g=a===x.a;return `<div class="why${g?"":" x"}">${g?"إجابة صحيحة. ":"إجابة خاطئة، والصحيحة ("+L[x.a]+"). "}${esc(x.why)}</div>`}
 function tt(){const r=Math.max(0,S.end-Date.now());$("tm").textContent=Math.floor(r/60000)+":"+String(Math.floor(r/1000)%60).padStart(2,"0");if(!r){clearInterval(tick);submit()}}
-function upd(){const n=Object.keys(S.ans).length;$("pi").style.width=(n/S.ids.length*100)+"%";$("cnt").textContent=n+" / "+S.ids.length}
-$("ql").addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;const id=b.dataset.q,j=+b.dataset.j;S.ans[id]=j;sv("mb_s",S);
-  b.parentNode.querySelectorAll(".opt").forEach(o=>o.classList.toggle("sel",o===b));upd()});
+function upd(){const n=Object.keys(S.ans).length;$("pi").style.width=(n/S.ids.length*100)+"%";$("cnt").textContent=n+" / "+S.ids.length+(S.inst?" · صحيح "+S.ids.filter(id=>S.ans[id]===by(id).a).length:"")}
+$("ql").addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b||b.disabled)return;const id=b.dataset.q,j=+b.dataset.j;
+  if(S.inst&&S.ans[id]!==undefined)return;S.ans[id]=j;sv("mb_s",S);
+  if(S.inst){const x=by(id);b.parentNode.querySelectorAll(".opt").forEach(o=>{const k=+o.dataset.j;o.disabled=true;o.classList.toggle("ok",k===x.a);o.classList.toggle("bad",k===j&&j!==x.a)});
+    b.parentNode.insertAdjacentHTML("afterend",whyH(x,j))}
+  else b.parentNode.querySelectorAll(".opt").forEach(o=>o.classList.toggle("sel",o===b));upd()});
 function submit(){clearInterval(tick);S.done=true;let ms=ld("mb_mist",[]);
   S.ids.forEach(id=>{const x=by(id),ok=S.ans[id]===x.a;if(ok)ms=ms.filter(m=>m!==id);else if(!ms.includes(id))ms.push(id)});
   sv("mb_mist",ms);sv("mb_s",S);result()}
@@ -169,6 +175,7 @@ $("asel").onchange=an;an();
 $("ago").onclick=()=>build("all",$("asel").value);
 $("again").onclick=()=>build(S&&S.m?S.m:"mock",S&&S.ch);
 $("back1").onclick=home;$("back2").onclick=()=>{home()};
+$("inst").checked=ld("mb_inst",false);$("inst").onchange=()=>sv("mb_inst",$("inst").checked);
 if(S&&!S.done)show();else home();
 }
 </script>
